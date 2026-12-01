@@ -1,19 +1,24 @@
 class QuestionService {
-    constructor(aiService, summaryService, notificationService) {
+    constructor(aiService, summaryService, notificationService, chatRepository) {
         this.aiService = aiService;
         this.summaryService = summaryService;
         this.notificationService = notificationService;
+        this.chatRepository = chatRepository;
     }
 
-    async getAnswer(issue, question, history = []) {
+    getChats(issueId) {
+        return this.chatRepository.getChatsForIssue(issueId);
+    }
+
+    async getAnswer(issue, question) {
         if (typeof question !== 'string' || question.length > 500 || !question.trim()) {
             throw new Error('Question must contain 1 to 500 characters.');
         }
-        if (!Array.isArray(history) || history.length > 10 || history.some(message =>
-            !message || !['user', 'assistant'].includes(message.role) ||
-            typeof message.content !== 'string' || !message.content.trim() || message.content.length > 8000)) {
-            throw new Error('Conversation history must contain at most 10 user or assistant messages of 1 to 8000 characters.');
-        }
+        // Read this issue's conversation from SQLite instead of trusting browser history.
+        const history = this.chatRepository.getRecentChatsForIssue(issue.id).flatMap(chat => [
+            { role: 'user', content: chat.question },
+            { role: 'assistant', content: chat.answer_text.slice(0, 8000) }
+        ]);
 
         // Get context
         const summary = this.summaryService.getSummaryForIssue(issue.id) ?? null;
@@ -31,14 +36,14 @@ class QuestionService {
             ...history.map(({ role, content }) => ({ role, content })),
             { role: 'user', content: question.trim() }
         ]);
-        
-        // Return the answer
-        return {
+
+        // Save chat and return answer.
+        return this.chatRepository.saveChat(issue.id, question.trim(), {
             answer_label: 'PatriotAI', answer_text: answer,
             references_text: 'Context provided: issue details, saved summary, and related notifications.',
             link_url: 'notifications.html?id=' + encodeURIComponent(issue.id),
             link_label: 'View issue notifications'
-        };
+        });
     }
 }
 

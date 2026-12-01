@@ -160,12 +160,30 @@
         const status = document.getElementById('question-status');
         const sendButton = questionForm.querySelector('button');
         const issueId = new URLSearchParams(window.location.search).get('id') ?? '18';
-        const history = [];
+        let chatsLoaded = false;
+
+        async function loadChats() {
+            sendButton.disabled = true;
+            status.textContent = 'Loading conversation...';
+            try {
+                const response = await fetch('/api/issues/' + encodeURIComponent(issueId) + '/questions', { cache: 'no-store' });
+                if (!response.ok) throw new Error('Could not load conversation.');
+                const chats = await response.json();
+                chats.forEach(chat => showExchange(chat.question, chat));
+                chatsLoaded = true;
+                status.textContent = '';
+                sendButton.disabled = false;
+            } catch (error) {
+                status.textContent = 'Could not load the conversation. Refresh to try again.';
+            }
+        }
+        loadChats();
 
 
         // Get the answer to a question
         questionForm.addEventListener('submit', async function (event) {
             event.preventDefault();
+            if (!chatsLoaded || sendButton.disabled) return;
             const question = questionInput.value.trim();
             if (!question) {
                 status.textContent = 'Enter a question before sending.';
@@ -179,7 +197,7 @@
                 const response = await fetch('/api/issues/' + encodeURIComponent(issueId) + '/questions', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ question, history: history.slice(-10) })
+                    body: JSON.stringify({ question })
                 });
                 if (!response.ok) {
                     const error = await response.json();
@@ -187,9 +205,6 @@
                 }
                 const sample = await response.json();
                 showExchange(question, sample);
-                // Retain at most five question-and-answer pairs for the next request.
-                history.push({ role: 'user', content: question }, { role: 'assistant', content: sample.answer_text.slice(0, 8000) });
-                if (history.length > 10) history.splice(0, history.length - 10);
                 questionInput.value = '';
                 status.textContent = '';
             } catch (error) {

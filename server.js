@@ -9,6 +9,7 @@ const IssueRepository = require('./src/repositories/issueRepository');
 const IssueService = require('./src/services/issueService');
 const PatriotAiService = require('./src/services/patriotAiService');
 const QuestionService = require('./src/services/questionservice');
+const ChatRepository = require('./src/repositories/chatRepository');
 const NotificationRepository = require('./src/repositories/notificationRepository');
 const NotificationService = require('./src/services/notificationService');
 const SummaryRepository = require('./src/repositories/summaryRepository');
@@ -26,7 +27,8 @@ const actionService = new ActionService(repository);
 const issueService = new IssueService(new IssueRepository(repository.db));
 const notificationService = new NotificationService(new NotificationRepository(repository.db));
 const summaryService = new SummaryService(new SummaryRepository(repository.db));
-const questionService = new QuestionService(new PatriotAiService(), summaryService, notificationService);
+const questionService = new QuestionService(new PatriotAiService(), summaryService, notificationService,
+    new ChatRepository(repository.db));
 const projectService = new ProjectService(new ProjectRepository(repository.db), new IssueRepository(repository.db));
 
 
@@ -62,9 +64,15 @@ app.get('/api/issues/:issueId/actions', (req, res) => {
 });
 
 
+app.get('/api/issues/:issueId/questions', (req, res) => {
+    const issue = issueService.getIssue(req.params.issueId);
+    res.set('Cache-Control', 'no-store');
+    res.json(questionService.getChats(issue.id));
+});
+
 app.post('/api/issues/:issueId/questions', async (req, res) => {
     const issue = issueService.getIssue(req.params.issueId);
-    res.json(await questionService.getAnswer(issue, req.body?.question, req.body?.history));
+    res.json(await questionService.getAnswer(issue, req.body?.question));
 });
 
 
