@@ -1,10 +1,13 @@
+// Load local API settings at startup. A missing .env is fine when the host supplies them.
+try { process.loadEnvFile(require('node:path').join(__dirname, '.env')); }
+catch (error) { if (error.code !== 'ENOENT') throw error; }
 const express = require('express');
 const path = require('path');
 const ActionRepository = require('./src/repositories/actionRepository');
 const ActionService = require('./src/services/actionService');
 const IssueRepository = require('./src/repositories/issueRepository');
 const IssueService = require('./src/services/issueService');
-const QuestionRepository = require('./src/repositories/questionrepository');
+const PatriotAiService = require('./src/services/patriotAiService');
 const QuestionService = require('./src/services/questionservice');
 const NotificationRepository = require('./src/repositories/notificationRepository');
 const NotificationService = require('./src/services/notificationService');
@@ -21,9 +24,9 @@ const port = process.env.PORT || 3000;
 const repository = new ActionRepository(process.env.COMMU_DB_PATH || path.join(__dirname, 'commu.db'));
 const actionService = new ActionService(repository);
 const issueService = new IssueService(new IssueRepository(repository.db));
-const questionService = new QuestionService(new QuestionRepository(repository.db));
 const notificationService = new NotificationService(new NotificationRepository(repository.db));
 const summaryService = new SummaryService(new SummaryRepository(repository.db));
+const questionService = new QuestionService(new PatriotAiService(), summaryService, notificationService);
 const projectService = new ProjectService(new ProjectRepository(repository.db), new IssueRepository(repository.db));
 
 
@@ -59,9 +62,9 @@ app.get('/api/issues/:issueId/actions', (req, res) => {
 });
 
 
-app.post('/api/issues/:issueId/questions', (req, res) => {
+app.post('/api/issues/:issueId/questions', async (req, res) => {
     const issue = issueService.getIssue(req.params.issueId);
-    res.json(questionService.getSampleAnswer(issue.id, req.body && req.body.question));
+    res.json(await questionService.getAnswer(issue, req.body?.question, req.body?.history));
 });
 
 
@@ -108,14 +111,14 @@ app.get('/:file', (req, res, next) => {
 
 
 app.use((err, req, res, next) => {
-    if (err instanceof IssueService.NotFoundError || err instanceof QuestionService.NotFoundError ||
+    if (err instanceof IssueService.NotFoundError ||
         err instanceof ProjectService.NotFoundError) {
         return res.status(404).json({ error: err.message });
     }
 
 
     if (err instanceof ActionService.ValidationError || err instanceof IssueService.ValidationError ||
-        err instanceof QuestionService.ValidationError || err instanceof NotificationService.ValidationError ||
+        err instanceof NotificationService.ValidationError ||
         err instanceof ProjectService.ValidationError) {
         return res.status(400).json({ error: err.message });
     }

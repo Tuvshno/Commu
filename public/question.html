@@ -137,8 +137,8 @@
 <body>
     <section class="ask-question" aria-labelledby="ask-heading">
         <h2 id="ask-heading">Ask about the project</h2>
-        <p id="ask-note">This demo returns the same saved sample answer for any question. It does not generate an AI response.</p>
-        <div id="chat-messages" class="chat-messages" role="log" aria-label="Questions and sample answers"
+        <p id="ask-note">Ask PatriotAI about this issue using its summary and related notifications. Check important details against the sources.</p>
+        <div id="chat-messages" class="chat-messages" role="log" aria-label="Questions and answers"
             aria-live="polite" aria-relevant="additions"></div>
 
 
@@ -160,8 +160,10 @@
         const status = document.getElementById('question-status');
         const sendButton = questionForm.querySelector('button');
         const issueId = new URLSearchParams(window.location.search).get('id') ?? '18';
+        const history = [];
 
 
+        // Get the answer to a question
         questionForm.addEventListener('submit', async function (event) {
             event.preventDefault();
             const question = questionInput.value.trim();
@@ -171,28 +173,28 @@
                 return;
             }
 
-
             sendButton.disabled = true;
-            status.textContent = 'Loading sample answer...';
+            status.textContent = 'PatriotAI is thinking...';
             try {
                 const response = await fetch('/api/issues/' + encodeURIComponent(issueId) + '/questions', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ question })
+                    body: JSON.stringify({ question, history: history.slice(-10) })
                 });
                 if (!response.ok) {
                     const error = await response.json();
-                    throw new Error(error.error || 'Could not load a sample answer.');
+                    throw new Error(error.error || 'Could not get an answer.');
                 }
                 const sample = await response.json();
                 showExchange(question, sample);
+                // Retain at most five question-and-answer pairs for the next request.
+                history.push({ role: 'user', content: question }, { role: 'assistant', content: sample.answer_text.slice(0, 8000) });
+                if (history.length > 10) history.splice(0, history.length - 10);
                 questionInput.value = '';
                 status.textContent = '';
             } catch (error) {
                 console.error(error);
-                status.textContent = error instanceof TypeError
-                    ? 'Could not reach the server. Please try again.'
-                    : error.message;
+                status.textContent = error instanceof TypeError ? 'Could not reach the server. Please try again.' : error.message;
             } finally {
                 sendButton.disabled = false;
                 questionInput.focus();
@@ -200,6 +202,7 @@
         });
 
 
+        // Render chat as text
         function showExchange(question, sample) {
             const exchange = document.createElement('div');
             exchange.className = 'chat-exchange';
@@ -225,7 +228,7 @@
             try {
                 const url = new URL(sample.link_url, window.location.href);
                 if (url.protocol !== 'http:' && url.protocol !== 'https:') {
-                    throw new Error('Unsupported sample link protocol.');
+                    throw new Error('Unsupported reference link protocol.');
                 }
                 detailLink.href = url.href;
                 detailLink.target = '_top';
@@ -234,7 +237,7 @@
             } catch (error) {
                 console.error(error);
                 const warning = document.createElement('p');
-                warning.textContent = 'Sample reference link unavailable.';
+                warning.textContent = 'Reference link unavailable.';
                 exchange.append(warning);
             }
             chatMessages.append(exchange);
