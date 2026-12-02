@@ -1,5 +1,6 @@
 <!DOCTYPE html>
 <head>
+    <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Commu question component</title>
     <style>
         * {
@@ -49,26 +50,73 @@
 
 
         .chat-messages {
-            max-height: 360px;
+            max-height: var(--chat-max-height, 640px);
             overflow-y: auto;
             overflow-wrap: anywhere;
+            scrollbar-gutter: stable;
+            padding: 4px 8px 4px 0;
         }
 
 
         .chat-exchange {
-            border-top: 1px solid #ddd;
+            display: flex;
+            flex-direction: column;
+            gap: 14px;
             padding: 16px 0;
         }
 
+        .chat-exchange + .chat-exchange {
+            margin-top: 8px;
+        }
+
+        .chat-message {
+            min-width: 0;
+            max-width: 90%;
+            padding: 14px 18px;
+            border-radius: 16px;
+            line-height: 1.6;
+        }
+
+        .chat-message-user {
+            align-self: flex-end;
+            background: #4338ca;
+            color: white;
+            border-bottom-right-radius: 4px;
+        }
+
+        .chat-message-assistant {
+            align-self: flex-start;
+            background: #f8fafc;
+            border: 1px solid #e2e8f0;
+            border-bottom-left-radius: 4px;
+        }
+
+        .chat-message strong {
+            display: block;
+            font-size: 12px;
+            margin-bottom: 6px;
+        }
+
+        .chat-message-assistant strong {
+            color: #4338ca;
+        }
 
         .chat-exchange p {
-            margin: 8px 0 16px;
+            margin: 0;
             white-space: pre-wrap;
         }
 
+        .chat-message-assistant .mock-note {
+            border-top: 1px solid #e2e8f0;
+            margin-top: 14px;
+            padding-top: 10px;
+        }
 
         .chat-exchange a {
-            color: #333;
+            display: inline-block;
+            color: #4338ca;
+            font-size: 13px;
+            margin-top: 6px;
         }
 
 
@@ -114,6 +162,11 @@
 
 
         @media (max-width: 480px) {
+            .chat-message {
+                max-width: 100%;
+                padding: 12px 14px;
+            }
+
             .question-input-row {
                 flex-direction: column;
             }
@@ -125,9 +178,6 @@
         }
 
 
-        .chat-messages {
-            max-height: 180px;
-        }
     </style>
     <link rel="stylesheet" href="styles.css">
     <script src="ui.js" defer></script>
@@ -137,8 +187,8 @@
 <body>
     <section class="ask-question" aria-labelledby="ask-heading">
         <h2 id="ask-heading">Ask about the project</h2>
-        <p id="ask-note">This demo returns the same saved sample answer for any question. It does not generate an AI response.</p>
-        <div id="chat-messages" class="chat-messages" role="log" aria-label="Questions and sample answers"
+        <p id="ask-note">Ask PatriotAI about this issue using its summary and related notifications. Check important details against the sources.</p>
+        <div id="chat-messages" class="chat-messages" role="log" aria-label="Questions and answers"
             aria-live="polite" aria-relevant="additions"></div>
 
 
@@ -160,10 +210,39 @@
         const status = document.getElementById('question-status');
         const sendButton = questionForm.querySelector('button');
         const issueId = new URLSearchParams(window.location.search).get('id') ?? '18';
+        let chatsLoaded = false;
+
+        const viewport = window.parent;
+        function sizeConversation() {
+            const height = Math.max(280, Math.min(720, Math.round(viewport.innerHeight * 0.65)));
+            chatMessages.style.setProperty('--chat-max-height', height + 'px');
+        }
+        sizeConversation();
+        viewport.addEventListener('resize', sizeConversation);
+        window.addEventListener('pagehide', () => viewport.removeEventListener('resize', sizeConversation));
+
+        async function loadChats() {
+            sendButton.disabled = true;
+            status.textContent = 'Loading conversation...';
+            try {
+                const response = await fetch('/api/issues/' + encodeURIComponent(issueId) + '/questions', { cache: 'no-store' });
+                if (!response.ok) throw new Error('Could not load conversation.');
+                const chats = await response.json();
+                chats.forEach(chat => showExchange(chat.question, chat));
+                chatsLoaded = true;
+                status.textContent = '';
+                sendButton.disabled = false;
+            } catch (error) {
+                status.textContent = 'Could not load the conversation. Refresh to try again.';
+            }
+        }
+        loadChats();
 
 
+        // Get the answer to a question
         questionForm.addEventListener('submit', async function (event) {
             event.preventDefault();
+            if (!chatsLoaded || sendButton.disabled) return;
             const question = questionInput.value.trim();
             if (!question) {
                 status.textContent = 'Enter a question before sending.';
@@ -171,9 +250,8 @@
                 return;
             }
 
-
             sendButton.disabled = true;
-            status.textContent = 'Loading sample answer...';
+            status.textContent = 'PatriotAI is thinking...';
             try {
                 const response = await fetch('/api/issues/' + encodeURIComponent(issueId) + '/questions', {
                     method: 'POST',
@@ -182,7 +260,7 @@
                 });
                 if (!response.ok) {
                     const error = await response.json();
-                    throw new Error(error.error || 'Could not load a sample answer.');
+                    throw new Error(error.error || 'Could not get an answer.');
                 }
                 const sample = await response.json();
                 showExchange(question, sample);
@@ -190,9 +268,7 @@
                 status.textContent = '';
             } catch (error) {
                 console.error(error);
-                status.textContent = error instanceof TypeError
-                    ? 'Could not reach the server. Please try again.'
-                    : error.message;
+                status.textContent = error instanceof TypeError ? 'Could not reach the server. Please try again.' : error.message;
             } finally {
                 sendButton.disabled = false;
                 questionInput.focus();
@@ -200,6 +276,7 @@
         });
 
 
+        // Render chat as text
         function showExchange(question, sample) {
             const exchange = document.createElement('div');
             exchange.className = 'chat-exchange';
@@ -209,33 +286,40 @@
             questionLabel.textContent = 'You';
             const questionText = document.createElement('p');
             questionText.textContent = question;
+            const userMessage = document.createElement('div');
+            userMessage.className = 'chat-message chat-message-user';
+            userMessage.append(questionLabel, questionText);
 
 
             const answerLabel = document.createElement('strong');
             answerLabel.textContent = sample.answer_label;
             const answer = document.createElement('p');
             answer.textContent = sample.answer_text;
+            const assistantMessage = document.createElement('div');
+            assistantMessage.className = 'chat-message chat-message-assistant';
+            assistantMessage.append(answerLabel, answer);
 
 
             const sources = document.createElement('p');
             sources.className = 'mock-note';
             sources.textContent = sample.references_text;
             const detailLink = document.createElement('a');
-            exchange.append(questionLabel, questionText, answerLabel, answer, sources);
+            assistantMessage.append(sources);
+            exchange.append(userMessage, assistantMessage);
             try {
                 const url = new URL(sample.link_url, window.location.href);
                 if (url.protocol !== 'http:' && url.protocol !== 'https:') {
-                    throw new Error('Unsupported sample link protocol.');
+                    throw new Error('Unsupported reference link protocol.');
                 }
                 detailLink.href = url.href;
                 detailLink.target = '_top';
                 detailLink.textContent = sample.link_label;
-                exchange.append(detailLink);
+                assistantMessage.append(detailLink);
             } catch (error) {
                 console.error(error);
                 const warning = document.createElement('p');
-                warning.textContent = 'Sample reference link unavailable.';
-                exchange.append(warning);
+                warning.textContent = 'Reference link unavailable.';
+                assistantMessage.append(warning);
             }
             chatMessages.append(exchange);
             chatMessages.scrollTop = chatMessages.scrollHeight;
