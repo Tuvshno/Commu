@@ -1,4 +1,5 @@
 class ValidationError extends Error {}
+class NotFoundError extends Error {}
 
 const sources = [
     { key: 'github', label: 'GitHub', unit: 'item' },
@@ -29,7 +30,18 @@ class NotificationService {
             };
         });
     }
+
+    deleteNotification(notificationId) {
+        if (notificationId === undefined || notificationId === null || String(notificationId).trim() === '') {
+            throw new ValidationError('Notification ID is required.');
+        }
+
+        if (!this.repository.deleteNotification(String(notificationId))) {
+            throw new NotFoundError('Notification not found.');
+        }
+    }
 }
 
 module.exports = NotificationService;
 module.exports.ValidationError = ValidationError;
+module.exports.NotFoundError = NotFoundError;
