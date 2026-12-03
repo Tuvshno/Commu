@@ -48,7 +48,19 @@
 
                     <div class="issue-number" id="issue-number"></div>
 
-                    <h1 id="issue-title"></h1>
+                    <div class="title-row">
+                        <h1 id="issue-title"></h1>
+                        <button type="button" id="edit-title-button" class="edit-title-button">Edit title</button>
+                    </div>
+                    <form id="title-form" class="title-form" hidden>
+                        <label for="title-input" class="visually-hidden">Issue title</label>
+                        <input id="title-input" type="text" maxlength="200" required>
+                        <div class="form-actions">
+                            <button type="submit" class="primary-button">Save</button>
+                            <button type="button" id="title-cancel">Cancel</button>
+                        </div>
+                        <p id="title-error" class="form-error" role="alert"></p>
+                    </form>
 
                 </div>
 
@@ -92,6 +104,59 @@
     </div>
 </div>
 <script>
+    let loadedIssueId = null;
+
+    function setupTitleEditing() {
+        const heading = document.getElementById('issue-title');
+        const row = heading.parentElement;
+        const editButton = document.getElementById('edit-title-button');
+        const form = document.getElementById('title-form');
+        const input = document.getElementById('title-input');
+        const error = document.getElementById('title-error');
+
+        function closeEditor() {
+            form.hidden = true;
+            row.hidden = false;
+            error.textContent = '';
+            editButton.focus();
+        }
+
+        editButton.addEventListener('click', function () {
+            input.value = heading.textContent;
+            row.hidden = true;
+            form.hidden = false;
+            input.focus();
+            input.select();
+        });
+        document.getElementById('title-cancel').addEventListener('click', closeEditor);
+        form.addEventListener('keydown', function (event) {
+            if (event.key === 'Escape') closeEditor();
+        });
+
+        form.addEventListener('submit', async function (event) {
+            event.preventDefault();
+            error.textContent = '';
+            const submit = form.querySelector('[type="submit"]');
+            submit.disabled = true;
+            try {
+                const response = await fetch('/api/issues/' + encodeURIComponent(loadedIssueId), {
+                    method: 'PATCH',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ title: input.value })
+                });
+                const body = await response.json().catch(function () { return {}; });
+                if (!response.ok) throw new Error(body.error || 'Could not update the title.');
+                heading.textContent = body.title;
+                document.getElementById('issue-updated').textContent = body.updated_label;
+                closeEditor();
+            } catch (err) {
+                error.textContent = err instanceof TypeError ? 'Could not reach the server.' : err.message;
+            } finally {
+                submit.disabled = false;
+            }
+        });
+    }
+
     async function loadIssue() {
         const message = document.getElementById('issue-message');
         const issueId = new URLSearchParams(window.location.search).get('id') ?? '18';
@@ -109,6 +174,7 @@
             }
 
             const issue = await response.json();
+            loadedIssueId = issue.id;
             document.getElementById('issue-number').textContent = 'Issue #' + issue.id;
             document.getElementById('issue-title').textContent = issue.title;
             document.getElementById('issue-status').textContent = issue.status;
@@ -135,6 +201,7 @@
         }
     }
 
+    setupTitleEditing();
     loadIssue();
 </script>
 </body>

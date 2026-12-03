@@ -424,3 +424,32 @@ button:disabled, .question-input-row button:disabled { background: #f1f5f9; bord
     .issue-card, .detail-section, main[aria-labelledby="actions-heading"], .ask-question { padding: 20px; }
     .issue-page .sidebar { height: auto; }
 }
+
+/* New issue form */
+.primary-button { background: var(--accent); color: white; border: 1px solid var(--accent); cursor: pointer; }
+.primary-button:hover { background: #3730a3; }
+[hidden] { display: none !important; }
+.new-issue-form { display: grid; gap: 14px; }
+.new-issue-dialog {
+    border: 0; border-radius: 12px; padding: 24px;
+    width: min(520px, calc(100% - 32px));
+    box-shadow: 0 20px 50px #0f172a40;
+}
+.new-issue-dialog::backdrop { background: #0f172a80; }
+.new-issue-dialog h2 { margin: 0 0 16px; }
+.new-issue-form label { display: grid; gap: 6px; font-size: 14px; font-weight: 600; }
+.new-issue-form input, .new-issue-form select {
+    font: inherit; font-weight: 400; padding: 9px 10px;
+    border: 1px solid #cbd5e1; border-radius: 8px; background: white;
+}
+.form-actions { display: flex; gap: 10px; }
+.form-error { margin: 0; color: #9f1239; font-size: 14px; }
+.form-error:empty { display: none; }
+
+/* Issue title editing */
+.title-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.edit-title-button { font-size: 13px; padding: 4px 12px; min-height: 0; background: white; border: 1px solid #cbd5e1; color: #475569; cursor: pointer; }
+.edit-title-button:hover { background: #f1f5f9; }
+.title-form { display: grid; gap: 10px; margin: 5px 0 10px; max-width: 600px; }
+.title-form input { font: inherit; font-size: 20px; padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 8px; width: 100%; }
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
