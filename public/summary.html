@@ -23,29 +23,108 @@
 
                 <p id="summary-text" role="status">Loading summary...</p>
 
+                <button id="edit-summary" type="button" disabled>Edit summary</button>
+                
+                <form id="summary-form" hidden>
+                
+                    <label for="summary-edit">Edit AI summary</label>
+                
+                    <textarea id="summary-edit" rows="6" required></textarea>
+                
+                    <button id="save-summary" type="submit">Save changes</button>
+                
+                    <button id="cancel-summary" type="button">Cancel</button>
+                
+                </form>
+
+                <p id="summary-message" role="status" aria-live="polite"></p>
+
             </section>
     </main>
     <script>
         async function loadSummary() {
             const text = document.getElementById('summary-text');
+            const editButton = document.getElementById('edit-summary');
+            const form = document.getElementById('summary-form');
+            const editor = document.getElementById('summary-edit');
+            const message = document.getElementById('summary-message');
+            let savedText = '';
             const issueId = new URLSearchParams(window.location.search).get('id') ?? '18';
+            const url = '/api/issues/' + encodeURIComponent(issueId) + '/summary';
             try {
-                const response = await fetch('/api/issues/' + encodeURIComponent(issueId) + '/summary');
+                const response = await fetch(url);
                 if (!response.ok) {
                     if (response.status === 400) throw new Error('Invalid issue ID.');
                     if (response.status === 404) throw new Error('Issue not found.');
                     throw new Error('Could not load the summary. Reload the page to retry.');
                 }
                 const summary = await response.json();
-                text.textContent = summary && summary.detail_text
-                    ? summary.detail_text
-                    : 'No detailed summary available for this issue.';
+                if (summary) {
+                    savedText = summary.detail_text ?? '';
+                    text.textContent = savedText || 'No detailed summary available for this issue.';
+                    editor.value = savedText;
+                    editButton.disabled = false;
+                }
+                else {
+                    text.textContent = 'No detailed summary available for this issue.';
+                }
             } catch (error) {
                 console.error(error);
                 text.textContent = error instanceof TypeError
                     ? 'Could not load the summary. Check the server and reload to retry.'
                     : error.message;
             }
+            
+            editButton.addEventListener('click', function () {
+                editor.value = savedText;
+                message.textContent = '';
+                form.hidden = false;
+                editButton.hidden = true;
+                editor.focus();
+            });
+
+            document.getElementById('cancel-summary').addEventListener('click', function () {
+                form.hidden = true;
+                editButton.hidden = false;
+                message.textContent = '';
+            });
+
+            form.addEventListener('submit', async function (event) {
+                event.preventDefault();
+
+                const saveButton = document.getElementById('save-summary');
+                saveButton.disabled = true;
+                message.textContent = 'Saving summary...';
+
+                try {
+                    const response = await fetch(url, {
+                        method: 'PUT',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ detail_text: editor.value })
+                    });
+
+                    if (!response.ok) {
+                        const result = await response.json();
+                        throw new Error(result.error || 'Could not save the summary.');
+                    }
+
+                    const updatedSummary = await response.json();
+                    savedText = updatedSummary.detail_text ?? '';
+                    text.textContent = savedText || 'No detailed summary available for this issue.';
+                    editor.value = savedText;
+                    form.hidden = true;
+                    editButton.hidden = false;
+                    message.textContent = 'Summary saved.';
+                } catch (error) {
+                    console.error(error);
+                    message.textContent = error instanceof TypeError
+                        ? 'Could not save the summary. Check the server and try again.'
+                        : error.message;
+                } finally {
+                    saveButton.disabled = false;
+                }
+            });
+
         }
 
         loadSummary();
