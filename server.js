@@ -47,6 +47,16 @@ app.get('/api/issues/:issueId', (req, res) => {
     res.json(issueService.getIssue(req.params.issueId));
 });
 
+app.post('/api/projects/:projectId/issues', (req, res) => {
+    const issue = issueService.createIssue(req.params.projectId, req.body);
+    res.status(201).json(issue);
+});
+
+app.patch('/api/issues/:issueId', (req, res) => {
+    const issue = issueService.updateIssueTitle(req.params.issueId, req.body?.title);
+    res.json(issue);
+});
+
 app.get('/api/issues/:issueId/notifications', (req, res) => {
     const issue = issueService.getIssue(req.params.issueId);
     res.json(notificationService.getNotificationsForIssue(String(issue.id)));
