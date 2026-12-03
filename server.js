@@ -67,6 +67,14 @@ app.get('/api/issues/:issueId/summary', (req, res) => {
     res.json(summaryService.getSummaryForIssue(issue.id) ?? null);
 });
 
+app.put('/api/issues/:issueId/summary', (req, res) => {
+    const issue = issueService.getIssue(req.params.issueId);
+    const summary = summaryService.updateSummaryForIssue(
+        issue.id,
+        req.body?.detail_text
+    );
+    res.json(summary);
+});
 
 app.get('/api/issues/:issueId/actions', (req, res) => {
     const issue = issueService.getIssue(req.params.issueId);
@@ -137,14 +145,16 @@ app.get('/:file', (req, res, next) => {
 app.use((err, req, res, next) => {
     if (err instanceof IssueService.NotFoundError ||
         err instanceof NotificationService.NotFoundError ||
-        err instanceof ProjectService.NotFoundError) {
+        err instanceof ProjectService.NotFoundError ||
+        err instanceof SummaryService.NotFoundError) {
         return res.status(404).json({ error: err.message });
     }
 
 
     if (err instanceof ActionService.ValidationError || err instanceof IssueService.ValidationError ||
         err instanceof NotificationService.ValidationError ||
-        err instanceof ProjectService.ValidationError) {
+        err instanceof ProjectService.ValidationError ||
+        err instanceof SummaryService.ValidationError) {
         return res.status(400).json({ error: err.message });
     }
 
