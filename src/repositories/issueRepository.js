@@ -34,6 +34,27 @@ class IssueRepository {
             WHERE issues.id = ?
         `).get(issueId);
     }
+
+        projectExists(projectId) {
+        return this.db.prepare('SELECT 1 FROM projects WHERE id = ?').get(projectId) !== undefined;
+    }
+
+    createIssue({ title, status, priority, assignee, updatedLabel, projectId }) {
+        const result = this.db.prepare(`
+            INSERT INTO issues (title, status, priority, assignee, updated_label, project_id)
+            VALUES (?, ?, ?, ?, ?, ?)
+        `).run(title, status, priority, assignee, updatedLabel, projectId);
+
+        return this.getIssue(Number(result.lastInsertRowid));
+    }
+
+    updateIssueTitle(issueId, title) {
+        this.db.prepare(`
+            UPDATE issues SET title = ?, updated_label = 'Today' WHERE id = ?
+        `).run(title, issueId);
+
+        return this.getIssue(issueId);
+    }
 }
 
 module.exports = IssueRepository;
