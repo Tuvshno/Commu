@@ -53,8 +53,26 @@ test('seeding again preserves decisions and existing action content', () => {
             .run('Custom title', 'update');
         repository.db.exec(seed);
         assert.equal(repository.getDecision('update').decision, 'denied');
-        assert.equal(repository.getActionsForIssue(18)[1].title, 'Custom title');
-        assert.equal(repository.getActionsForIssue(18).length, 3);
+        assert.equal(
+            repository.db.prepare('SELECT title FROM suggested_actions WHERE action_id = ?')
+                .get('update').title,
+            'Custom title'
+        );
+        assert.deepEqual(repository.getActionsForIssue(18).map(a => a.action_id),
+            ['investigate', 'email']);
+    } finally {
+        repository.close();
+    }
+});
+test('denied actions are hidden but confirmed actions stay visible', () => {
+    const repository = createRepository();
+    try {
+        const service = new ActionService(repository);
+        service.saveDecision('investigate', 'denied');
+        service.saveDecision('update', 'confirmed');
+        assert.deepEqual(service.getActionsForIssue(18).map(a => a.action_id),
+            ['update', 'email']);
+        assert.equal(service.getDecision('investigate').decision, 'denied');
     } finally {
         repository.close();
     }

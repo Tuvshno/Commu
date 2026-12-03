@@ -110,10 +110,30 @@
         <div id="actions-list"></div>
     </main>
     <script>
+        function renumberActions() {
+            document.querySelectorAll('#actions-list .action').forEach(function (action, index) {
+                action.querySelector('h3').textContent = (index + 1) + '. ' + action.dataset.title;
+            });
+        }
+
+        function removeDeniedAction(action) {
+            const message = document.getElementById('actions-message');
+            action.remove();
+            renumberActions();
+
+            const remaining = document.querySelectorAll('#actions-list .action').length;
+            message.textContent = remaining
+                ? 'Action denied and hidden. Your decision is saved.'
+                : 'No suggested actions remaining.';
+            message.tabIndex = -1;
+            message.focus();
+        }
         function createAction(item, index) {
             const action = document.createElement('section');
             action.className = 'action';
             action.dataset.actionId = item.action_id;
+            action.dataset.actionId = item.action_id;
+            action.dataset.title = item.title;
 
             const heading = document.createElement('h3');
             heading.textContent = (index + 1) + '. ' + item.title;
@@ -159,9 +179,11 @@
             }
 
             function showDecision(decision) {
-                result.textContent = decision === 'confirmed'
-                    ? 'Confirmed and saved. No external action was performed.'
-                    : 'Denied and saved. No external action was performed.';
+                if (decision === 'denied') {
+                    removeDeniedAction(action);
+                    return;
+                }
+                result.textContent = 'Confirmed and saved. No external action was performed.';
                 setButtonsDisabled(true);
             }
 
@@ -215,7 +237,9 @@
                         result.textContent = 'Could not save the decision. Please try again.';
                         setButtonsDisabled(false);
                     }
-                    result.focus();
+                    if(result.isConnected){
+                        result.focus();
+                    }
                 });
             });
 
