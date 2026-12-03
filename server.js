@@ -91,6 +91,12 @@ app.put('/api/actions/:actionId', (req, res) => {
 });
 
 
+app.delete('/api/notifications/:notificationId', (req, res) => {
+    notificationService.deleteNotification(req.params.notificationId);
+    res.status(204).end();
+});
+
+
 const publicFiles = new Set([
     'index.html',
     'issue.html',
@@ -120,6 +126,7 @@ app.get('/:file', (req, res, next) => {
 
 app.use((err, req, res, next) => {
     if (err instanceof IssueService.NotFoundError ||
+        err instanceof NotificationService.NotFoundError ||
         err instanceof ProjectService.NotFoundError) {
         return res.status(404).json({ error: err.message });
     }

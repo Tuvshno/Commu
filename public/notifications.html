@@ -93,6 +93,36 @@
             padding: 10px 0;
         }
 
+        .notification-actions {
+            display: flex;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 12px;
+            margin-top: 10px;
+        }
+
+        .delete-button {
+            background: white;
+            border: 1px solid #cbd5e1;
+            color: #475569;
+            font: inherit;
+            font-size: 13px;
+            cursor: pointer;
+        }
+
+        .delete-button:hover {
+            background: #f1f5f9;
+        }
+
+        .delete-error {
+            color: #9f1239;
+            font-size: 13px;
+        }
+
+        .delete-error:empty {
+            display: none;
+        }
+
         :focus-visible {
             outline: 2px solid #555;
             outline-offset: 3px;
@@ -128,27 +158,39 @@
             return `<a href="${esc(item.link_url)}">${esc(item.link_label || 'View')}</a>`;
         }
 
+        function deleteControls(item) {
+            const name = item.title || item.author || 'notification';
+            return `
+                <div class="notification-actions">
+                    <button type="button" class="delete-button" aria-label="Delete ${esc(name)}">Delete</button>
+                    <span class="delete-error" role="alert"></span>
+                </div>`;
+        }
+
         // One renderer per source so each keeps its original look
         const renderers = {
             GitHub: item => `
-                <div class="detail-item">
+                <div class="detail-item" data-notification-id="${esc(item.id)}">
                     <strong>${esc(item.title)}</strong>
                     <p>${esc(item.body)}</p>
                     ${link(item)}
+                    ${deleteControls(item)}
                 </div>`,
 
             Slack: item => `
-                <div class="message">
+                <div class="message" data-notification-id="${esc(item.id)}">
                     <strong>${esc(item.author)}</strong>
                     <span class="message-time">${esc(item.time_label)}</span>
                     <p>${esc(item.body)}</p>
+                    ${deleteControls(item)}
                 </div>`,
 
             Email: item => `
-                <div class="detail-item">
+                <div class="detail-item" data-notification-id="${esc(item.id)}">
                     <strong>${esc(item.title)}</strong>
                     <p class="email-info">From: ${esc(item.author)}</p>
                     <p>${esc(item.body)}</p>
+                    ${deleteControls(item)}
                 </div>`
         };
 
@@ -170,18 +212,46 @@
 
         const root = document.getElementById('notifications');
 
-        fetch(`/api/issues/${encodeURIComponent(issueId)}/notifications`)
-            .then(response => {
-                if (!response.ok) throw new Error(`Request failed: ${response.status}`);
-                return response.json();
-            })
-            .then(groups => {
-                root.innerHTML = groups.map(renderGroup).join('');
-            })
-            .catch(error => {
-                console.error(error);
-                root.innerHTML = '<p class="status-message">Could not load notifications.</p>';
-            });
+        function loadNotifications() {
+            return fetch(`/api/issues/${encodeURIComponent(issueId)}/notifications`)
+                .then(response => {
+                    if (!response.ok) throw new Error(`Request failed: ${response.status}`);
+                    return response.json();
+                })
+                .then(groups => {
+                    root.innerHTML = groups.map(renderGroup).join('');
+                })
+                .catch(error => {
+                    console.error(error);
+                    root.innerHTML = '<p class="status-message">Could not load notifications.</p>';
+                });
+        }
+
+        root.addEventListener('click', event => {
+            const button = event.target.closest('.delete-button');
+            if (!button) return;
+
+            const card = button.closest('[data-notification-id]');
+            const errorMessage = card.querySelector('.delete-error');
+            if (!window.confirm('Delete this notification? This cannot be undone.')) return;
+
+            button.disabled = true;
+            errorMessage.textContent = '';
+
+            fetch(`/api/notifications/${encodeURIComponent(card.dataset.notificationId)}`, { method: 'DELETE' })
+                .then(response => {
+                    if (response.status !== 204) throw new Error(`Request failed: ${response.status}`);
+                    card.remove();
+                    return loadNotifications();
+                })
+                .catch(error => {
+                    console.error(error);
+                    button.disabled = false;
+                    errorMessage.textContent = 'Could not delete notification.';
+                });
+        });
+
+        loadNotifications();
     </script>
 </body>
 
