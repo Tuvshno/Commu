@@ -10,6 +10,16 @@ class SummaryRepository {
             WHERE issue_id = ?
         `).get(issueId);
     }
+
+    updateSummaryForIssue(issueId, detailText) {
+        const result = this.db.prepare(`
+            UPDATE summaries
+            SET detail_text = ?
+            WHERE issue_id = ?
+        `).run(detailText, issueId);
+
+        return result.changes ? this.getSummaryForIssue(issueId) : undefined;
+    }
 }
 
 module.exports = SummaryRepository;
