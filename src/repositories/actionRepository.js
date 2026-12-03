@@ -14,14 +14,15 @@ class ActionRepository {
 
     getActionsForIssue(issueId) {
         return this.db.prepare(`
-            SELECT action_id, issue_id, title, description, evidence,
-                preview_label, preview_text, confirm_label, display_order
-            FROM suggested_actions
-            WHERE issue_id = ?
-            ORDER BY display_order
+            SELECT a.action_id, a.issue_id, a.title, a.description, a.evidence,
+                a.preview_label, a.preview_text, a.confirm_label, a.display_order
+            FROM suggested_actions a
+            LEFT JOIN action_decisions d ON d.action_id = a.action_id
+            WHERE a.issue_id = ?
+                AND (d.decision IS NULL OR d.decision != 'denied')
+            ORDER BY a.display_order
         `).all(issueId);
     }
-
     actionExists(actionId) {
         return this.db.prepare(`
             SELECT 1 FROM suggested_actions WHERE action_id = ?
