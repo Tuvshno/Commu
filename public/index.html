@@ -28,6 +28,7 @@
 
                 <div class="sources">
 
+                    <button type="button" id="new-issue-button" class="primary-button" hidden>New issue</button>
                     <div class="source-button">
                         Sources
                     </div>
@@ -67,6 +68,34 @@
             </main>
         </div>
     </div>
+
+    <dialog id="new-issue-dialog" class="new-issue-dialog" aria-labelledby="new-issue-heading">
+        <h2 id="new-issue-heading">New issue</h2>
+        <form id="new-issue-form" class="new-issue-form">
+            <label>Title
+                <input name="title" type="text" maxlength="200" required>
+            </label>
+            <label>Priority
+                <select name="priority">
+                    <option>High Priority</option>
+                    <option selected>Medium Priority</option>
+                    <option>Low Priority</option>
+                </select>
+            </label>
+            <label>Assignee
+                <input name="assignee" type="text" maxlength="50" list="assignee-options" required>
+                <datalist id="assignee-options">
+                    <option value="Alex"><option value="Sam"><option value="Jordan"><option value="Maya">
+                </datalist>
+            </label>
+            <p id="new-issue-error" class="form-error" role="alert"></p>
+            <div class="form-actions">
+                <button type="submit" class="primary-button">Create issue</button>
+                <button type="button" id="new-issue-cancel">Cancel</button>
+            </div>
+        </form>
+    </dialog>
+
     <script>
         async function getJson(url) {
             const response = await fetch(url);
@@ -84,11 +113,60 @@
             card.querySelector('.issue-number').textContent = 'Issue #' + issue.id;
             card.querySelector('.summary p').textContent = issue.dashboard_text || 'No summary available.';
             ['status', 'priority', 'github_count', 'slack_count', 'email_count'].forEach(function (field) {
-                card.querySelector('[data-field="' + field + '"]').textContent = issue[field];
+                card.querySelector('[data-field="' + field + '"]').textContent = issue[field] ?? 0;
             });
             card.querySelector('[data-field="assignee"]').textContent = 'Assigned: ' + issue.assignee;
             card.querySelector('[data-field="updated_label"]').textContent = 'Updated: ' + issue.updated_label;
             return card;
+        }
+
+        let currentProjectId = null;
+
+        function setupNewIssueForm() {
+            const button = document.getElementById('new-issue-button');
+            const dialog = document.getElementById('new-issue-dialog');
+            const form = document.getElementById('new-issue-form');
+            const error = document.getElementById('new-issue-error');
+
+            button.addEventListener('click', function () {
+                dialog.showModal();
+                form.elements.title.focus();
+            });
+            document.getElementById('new-issue-cancel').addEventListener('click', function () { dialog.close(); });
+            // Clicking the dimmed backdrop closes it too.
+            dialog.addEventListener('click', function (event) { if (event.target === dialog) dialog.close(); });
+            // Runs on Cancel, Escape, backdrop click, and after a successful create.
+            dialog.addEventListener('close', function () {
+                form.reset();
+                error.textContent = '';
+            });
+
+            form.addEventListener('submit', async function (event) {
+                event.preventDefault();
+                error.textContent = '';
+                const submit = form.querySelector('[type="submit"]');
+                submit.disabled = true;
+                try {
+                    const response = await fetch('/api/projects/' + encodeURIComponent(currentProjectId) + '/issues', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            title: form.elements.title.value,
+                            priority: form.elements.priority.value,
+                            assignee: form.elements.assignee.value
+                        })
+                    });
+                    const body = await response.json().catch(function () { return {}; });
+                    if (!response.ok) throw new Error(body.error || 'Could not create the issue.');
+                    document.getElementById('issue-list').append(renderIssue(body));
+                    document.getElementById('dashboard-message').textContent = '';
+                    dialog.close();
+                } catch (err) {
+                    error.textContent = err instanceof TypeError ? 'Could not reach the server.' : err.message;
+                } finally {
+                    submit.disabled = false;
+                }
+            });
         }
 
         async function loadDashboard() {
@@ -115,6 +193,9 @@
                     message.textContent = 'Project not found. Choose a project from the sidebar.';
                     return;
                 }
+
+                currentProjectId = selected.id;
+                document.getElementById('new-issue-button').hidden = false;
                 document.getElementById('project-heading').textContent = selected.name + ' — Current Issues';
                 document.title = selected.name + ' - Commu';
                 message.textContent = 'Loading issues...';
@@ -127,6 +208,7 @@
             }
         }
 
+        setupNewIssueForm();
         loadDashboard();
     </script>
 </body>
